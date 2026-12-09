@@ -59,6 +59,11 @@ if(WIN32)
     target_link_libraries(xbased PRIVATE ole32 uuid shell32 mpr)   # the desktop shortcuts (app/ui/shortcut.c); mpr: a network drive's share (dash_browse.c)
     target_link_libraries(xbased PRIVATE mf mfplat mfreadwrite mfuuid)   # the custom soundtracks' songs into WMA (app/wma_win.cpp)
   endif()
+elseif(NC_ANDROID)
+  # libxbased.so: SDLActivity loads it and calls its SDL_main
+  add_library(xbased SHARED ${NC_APP_SOURCES} "${CMAKE_CURRENT_SOURCE_DIR}/app/android_app.c")
+  target_compile_definitions(xbased PRIVATE XBASED_ANDROID=1)
+  target_link_libraries(xbased PRIVATE Zydis)
 else()
   add_executable(xbased ${NC_APP_SOURCES})
 endif()
@@ -87,6 +92,8 @@ if(XBASED_DEVCTL AND WIN32)
 endif()
 target_include_directories(xbased PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../third_party/stb")  # public domain, vendored
 target_compile_options(xbased PRIVATE -Wall -Wno-unused-parameter -Wno-unused-function)
+# (Android: these go into the APK as assets instead)
+if(NOT NC_ANDROID)
 # the mods and cheats the game folders hold (mods/README.md), and the
 # dashboard's fonts, beside the executable
 add_custom_command(TARGET xbased POST_BUILD
@@ -104,4 +111,5 @@ endif()
 if(EXISTS "${NC_LIBRASHADER}")
   add_custom_command(TARGET xbased POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${NC_LIBRASHADER}" "$<TARGET_FILE_DIR:xbased>/")
+endif()
 endif()

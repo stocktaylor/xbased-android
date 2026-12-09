@@ -99,6 +99,9 @@ static void dev_write(const NcMmioDev *dev, uint32_t off, uint64_t v, unsigned b
     }
 }
 
+#if defined(__aarch64__)
+#include "native/core/mmio_arm64.inc"
+#else
 #include "native/cpu/x64emu.h"
 #include "native/cpu/cpu.h"
 
@@ -248,6 +251,8 @@ bool nc_ram_emulate(NcVm *vm, const siginfo_t *info, void *ucontext,
     }
     return true;
 }
+
+#endif
 
 /* nc_mmio_access's store may run again (nc_mmio_retry); one was asked for */
 static __thread bool t_retry_ok, t_retry;

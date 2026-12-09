@@ -4,7 +4,8 @@
 #include "native/app/win_frame.h"
 #include "native/app/win_session.h"
 
-#ifdef XBASED_UWP
+#if defined(XBASED_UWP) || defined(XBASED_ANDROID)
+#include <stddef.h>
 /* The Xbox (UWP): the app's one window is the frame. No frame process: the
  * run presents to its own window, which a relaunch or a state loaded starts
  * again with the app (compat/uwp). */
@@ -14,6 +15,17 @@ int nc_frame_main(int argc, char **argv)
     (void)argv;
     return 1;
 }
+
+#ifdef XBASED_ANDROID
+void nc_frame_fork(bool fullscreen, bool fs60)
+{
+    (void)fullscreen;
+    (void)fs60;
+}
+
+void nc_frame_watch(void) {}
+void nc_frame_pass_on(void) {}
+#endif
 
 void *nc_frame_get(const char *title, bool fullscreen, bool fs60)
 {

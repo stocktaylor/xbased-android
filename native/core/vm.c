@@ -77,6 +77,23 @@ bool nc_vm_init(NcVm *vm, uint32_t ram_size)
         return false;
     }
     vm->ram_size = ram_size;
+#elif defined(__aarch64__)
+    /* FEX adds a base to guest addresses (from hakuX): 4 GiB wherever the
+     * host puts them, with PROT_NONE guards on both sides. */
+    vm->reservation_len = (1ull << 32) + 2 * NC_GUARD;
+    void *r = mmap(NULL, vm->reservation_len, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    if (r == MAP_FAILED) {
+        nc_log("xbased-native", "vm: reserve failed: %s", strerror(errno));
+        return false;
+    }
+    vm->reservation = r;
+    vm->base = (uint8_t *)r + NC_GUARD;
+    vm->ram_fd = memfd("xbased-ram");
+    if (vm->ram_fd < 0 || ftruncate(vm->ram_fd, backing) != 0) {
+        nc_log("xbased-native", "vm: guest RAM memfd failed: %s", strerror(errno));
+        return false;
+    }
+    vm->ram_size = ram_size;
 #else
     /* x86-64 (the translator runs guest code at its own addresses): the
      * guest's 4 GiB at host address 0, from 0x10000 (the kernel keeps the

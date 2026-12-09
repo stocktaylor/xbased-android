@@ -1717,7 +1717,7 @@ bool lib_icon_files(const LibGame *g, char *png, size_t pn, char *ico, size_t in
 
 /* ------------------------------------------------------------ box art */
 
-#ifdef XBASED_UWP
+#if defined(XBASED_UWP) || defined(XBASED_ANDROID)
 static bool download(const char *url, const char *to)
 {
     char tmp[1200];

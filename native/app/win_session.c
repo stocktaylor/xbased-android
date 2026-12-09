@@ -14,7 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef XBASED_UWP
+#if defined(XBASED_UWP) || defined(XBASED_ANDROID)
 bool xs_dash_claim(void) { return true; }
 void xs_dash_drop(void) {}
 bool xs_game_claim(void) { return true; }
@@ -23,8 +23,13 @@ bool xs_game_running(void) { return false; }
 long xs_dash_pid(void) { return XS_UNKNOWN; }
 void xs_raise_ask(long dash_pid) { (void)dash_pid; }
 bool xs_raise_taken(void) { return false; }
+#ifdef _WIN32
 void *xs_pass_on(void) { return NULL; }
 void xs_pass_done(void) {}
+#else
+void xs_pass_on(void) {}
+void xs_wl_settle(void) {}
+#endif
 #else
 
 #define PID_AT 8    /* the dashboard's id in dash.lock: past byte 0, the one locked (Windows' locks keep others

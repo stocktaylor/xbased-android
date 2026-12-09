@@ -1,0 +1,37 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <uses-feature android:name="android.hardware.vulkan.version" android:version="0x401000" android:required="true" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <!-- box art and the console's network -->
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- games read from ordinary paths, ISOs and game folders alike -->
+  <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
+  <application
+    android:label="xbased port"
+    android:icon="@drawable/icon"
+    android:allowBackup="false"
+    android:appCategory="game"
+    android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+
+    <activity
+      android:name=".XbasedActivity"
+      android:exported="true"
+      android:launchMode="singleInstance"
+      android:screenOrientation="sensorLandscape"
+      android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+
+    <!-- ends the old process and starts the app in a new one -->
+    <activity
+      android:name=".RestartActivity"
+      android:process=":restart"
+      android:exported="false"
+      android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+  </application>
+</manifest>

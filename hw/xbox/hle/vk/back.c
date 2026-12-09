@@ -2695,6 +2695,18 @@ static void dispatch(const HleCmdHdr *h)
     }
 }
 
+#if defined(__aarch64__)
+/* A short wait for a store to *p: WFE with the exclusive monitor on its line
+ * (the store clears it; the timer event stream bounds the wait). */
+void hle_wait_line(const volatile uint32_t *p, uint32_t seen)
+{
+    uint32_t v;
+    __asm__ volatile("ldaxr %w0, [%1]" : "=r"(v) : "r"(p) : "memory");
+    if (v == seen) {
+        __asm__ volatile("wfe" ::: "memory");
+    }
+}
+#else
 #include <cpuid.h>
 #include <x86intrin.h>
 
@@ -2745,6 +2757,7 @@ void hle_wait_line(const volatile uint32_t *p, uint32_t seen)
 {
     x86_wait_line(p, seen);
 }
+#endif
 
 /* After draining: up to ~200 us waiting for the producer's next publish, in
  * WFE on the ring head (its store clears the exclusive monitor; interrupts
@@ -2765,7 +2778,7 @@ static bool ring_wait_brief(HleRing *r, uint32_t seen)
         if (hle_atomic_read(&g_pend.urgent)) {
             return false;
         }
-        x86_wait_line(&r->head, seen);
+        hle_wait_line(&r->head, seen);
         if (hle_now_ns() - t0 > 200000) {
             return false;
         }

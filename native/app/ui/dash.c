@@ -2135,7 +2135,7 @@ static struct {
     uint64_t t_start;       /* when its process started (SDL_GetTicks), 0: none */
 } g_go;
 
-#ifdef XBASED_UWP
+#if defined(XBASED_UWP) || defined(XBASED_ANDROID)
 static bool g_uwp_go;   /* go_spawn: the game in this process (dash_uwp_go) */
 
 bool dash_uwp_go(const char **path, const char **extra)
@@ -2224,7 +2224,13 @@ static void go_spawn(void)
         setenv("XBASED_DASH_PID", pid, 1);
 #endif
     }
-#ifdef XBASED_UWP
+#ifdef XBASED_ANDROID
+    /* the game in this process (win_main.c), the dashboard's window its own;
+     * back to the dashboard is the app started again */
+    g_uwp_go = true;
+    D.quit = true;
+    return;
+#elif defined(XBASED_UWP)
     {
         /* the Xbox: the game is this app started again with it (uwp.h);
          * the session (the game, when it started) goes with it, for the

@@ -33,7 +33,10 @@ get_filename_component(NC_REPO "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
   set(NC_LINUX_X64 ON)
 endif()
-if(NC_LINUX_X64)
+if(ANDROID AND CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
+  set(NC_ANDROID ON)
+  include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/android.cmake")
+elseif(NC_LINUX_X64)
   include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/linux.cmake")
 elseif(WIN32)
   # Windows x64: the guest CPU is the core's own x86-32 -> x86-64 translator
@@ -81,7 +84,11 @@ if(NC_LINUX_X64)
   target_compile_options(nc_slirp PRIVATE "SHELL:-include signal.h")   # misc.c's
 endif()
 
-if(NC_LINUX_X64)
+if(NC_ANDROID)
+  set(NC_PLATFORM_SOURCES core/vm.c core/jmp.c cpu/cpu.cpp compat/android/android.c core/fault_android.c)
+  set(NC_CPU_LIB nc_fex)
+  set(NC_SYS_LIBS android log m)
+elseif(NC_LINUX_X64)
   set(NC_PLATFORM_SOURCES core/vm.c core/fault_win.c core/jmp_x64.c cpu/cpu_x86.cpp cpu/x64emu.cpp
       compat/linux/seh.c compat/linux/linux.c)
   set(NC_CPU_LIB nc_zydis)
@@ -183,7 +190,7 @@ endif()
 # Xbox (the app has no drive); on Linux through libusb (below). Without
 # them, no drive is looked for.
 set(NC_GDOX "${NC_DEPS}/gdox")
-if(EXISTS "${NC_GDOX}/include/gdox/optical.h" AND NOT XBASED_UWP)
+if(EXISTS "${NC_GDOX}/include/gdox/optical.h" AND NOT XBASED_UWP AND NOT NC_ANDROID)
   add_library(nc_gdox STATIC
     core/gdox_hash.c
     "${NC_GDOX}/src/core/error.c" "${NC_GDOX}/src/core/source.c"

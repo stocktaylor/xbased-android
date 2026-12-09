@@ -72,6 +72,9 @@
 #include "native/compat/uwp/uwp.h"
 #endif
 #include <SDL3/SDL_main.h>
+#ifdef XBASED_ANDROID
+#include "native/app/android_app.h"
+#endif
 #include <dirent.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -143,6 +146,9 @@ static void exe_dir(void)
         n--;
     }
     g_exe_dir[n] = 0;
+#ifdef XBASED_ANDROID
+    snprintf(g_exe_dir, sizeof(g_exe_dir), "%s", cfg_exe_dir());
+#endif
     snprintf(g_data_dir, sizeof(g_data_dir), "%s", cfg_data_dir());
 }
 
@@ -426,7 +432,7 @@ static void pause_core(bool on)
 
 static void saves_finish(void);
 
-#ifdef XBASED_UWP
+#if defined(XBASED_UWP) || defined(XBASED_ANDROID)
 /* The Xbox: the app closed by the console (its menu's Quit): no dashboard
  * after (exit_now) */
 static bool g_uwp_closed;
@@ -447,6 +453,13 @@ static _Noreturn void exit_now(int code)
     saves_finish();         /* a savestate being written: whole first */
     nc_hle_save_caches();   /* the shaders built since their last write */
     paused_note();
+#ifdef XBASED_ANDROID
+    fflush(NULL);
+    if (!g_uwp_closed && code != DASH_EXIT_CLOSE && !(code & 0x40000000)) {
+        nc_android_restart(0, NULL);    /* back to the dashboard */
+    }
+    _exit(code);
+#endif
 #ifdef XBASED_UWP
     dash_save_wait();       /* the settings the in-game menu saved: written */
     /* one process for all (uwp.h): back to the dashboard is the app started
@@ -526,7 +539,30 @@ static void run_again(const char *extra, bool hold)
         n += snprintf(cmd + n, sizeof(cmd) - (size_t)n, " \"%s\"", extra);
     }
     nc_log("xbased-app", "running again: %s", cmd);
-#if defined(XBASED_UWP)
+#if defined(XBASED_ANDROID)
+    {
+        const char *av[MAX_ARGS + 4];
+        int k = 0;
+        av[k++] = g_disc[0] ? g_disc : "none";
+        for (int i = 0; i < g_ncmdline && k < MAX_ARGS; i++) {
+            const char *a = g_cmdline[i];
+            if (extra && !strncmp(a, extra, name_len) && (a[name_len] == '=' || a[name_len] == 0)) {
+                continue;
+            }
+            if (!a[0] || !strcmp(a, "relaunch") || !strncmp(a, "loadstate=", 10)) {
+                continue;
+            }
+            av[k++] = a;
+        }
+        if (extra) {
+            av[k++] = extra;
+        }
+        saves_finish();
+        paused_note();
+        fflush(NULL);
+        nc_android_restart(k, av);
+    }
+#elif defined(XBASED_UWP)
     {
         /* the app started again with these (uwp.h) */
         SetEnvironmentVariableA("XBASED_HOLD", hold_path[0] ? hold_path : NULL);
@@ -2552,7 +2588,7 @@ static void start_dashboard(void)
 #endif
     }
     nc_log("xbased-app", "started on its own, no dashboard waits for it: one started to go back to");
-#if defined(XBASED_UWP)
+#if defined(XBASED_UWP) || defined(XBASED_ANDROID)
     /* (exit_now starts the app again as the dashboard) */
 #elif defined(_WIN32)
     char exe[MAX_PATH], cmd[MAX_PATH + 4];
@@ -3326,7 +3362,12 @@ int main(int argc, char *argv[])
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS3, "1");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS3_SIXAXIS_DRIVER, "1");
 #endif
-#ifndef _WIN32
+#ifdef XBASED_ANDROID
+    SDL_SetHint(SDL_HINT_RENDER_DRIVER, "vulkan");  /* one window for dashboard and game */
+    /* else SDL lets a resizable window turn upright, whatever the manifest says */
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
+#if !defined(_WIN32) && !defined(XBASED_ANDROID)
     /* PulseAudio's API first: PipeWire desktops serve it too, and where
      * PipeWire's own is missing (WSLg) SDL waits half a minute on it */
     SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "pulseaudio,pipewire,alsa");
@@ -3377,6 +3418,9 @@ int main(int argc, char *argv[])
             /* the dashboard: the library and settings; each game in a process of its own */
             SDL_Window *dw = SDL_CreateWindow("xbased", 1280, 720,
                                               SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+#ifdef XBASED_ANDROID
+                                                  SDL_WINDOW_VULKAN |
+#endif
                                                   (want_fullscreen() ? SDL_WINDOW_FULLSCREEN : 0));
             if (!dw) {
                 fatal_box("xbased", SDL_GetError());
@@ -3385,7 +3429,7 @@ int main(int argc, char *argv[])
             char exe[MAX_PATH];
             GetModuleFileNameA(NULL, exe, sizeof(exe));
             const int r = dash_run(dw, exe);
-#ifdef XBASED_UWP
+#if defined(XBASED_UWP) || defined(XBASED_ANDROID)
             const char *go_extra = NULL;
             if (dash_uwp_go(&disc, &go_extra)) {
                 /* the game chosen there, in this process: the options again
@@ -3405,9 +3449,13 @@ int main(int argc, char *argv[])
                  * is (the window's end, SDL_Quit and the return after them
                  * left the process waiting behind a black screen) */
                 fflush(NULL);
+#ifdef XBASED_ANDROID
+                _exit(r);
+#else
                 uwp_note_clear();
                 uwp_exit();
                 TerminateProcess(GetCurrentProcess(), (UINT)r);
+#endif
             }
 #else
             xs_dash_drop();
@@ -3642,7 +3690,7 @@ int main(int argc, char *argv[])
     const SDL_WindowFlags vk_flag = SDL_WINDOW_VULKAN; /* SDL_Vulkan_CreateSurface's (swapchain.c) */
 #endif
     const SDL_WindowFlags hidden = SDL_WINDOW_HIDDEN;   /* shown inside the frame, or on its own below */
-#ifdef XBASED_UWP
+#if defined(XBASED_UWP) || defined(XBASED_ANDROID)
     /* (after the dashboard: its window, the console's one) */
     SDL_Window *win = g_dash_win ? g_dash_win
                                  : SDL_CreateWindow(wtitle, 1280, 960,
@@ -3767,7 +3815,7 @@ int main(int argc, char *argv[])
     nc_devctl_init(g_data_dir, &g_core);   /* (dev builds: win_devctl.h) */
 #endif
     nc_core_fault_install(&g_core);
-#ifdef XBASED_UWP
+#if defined(XBASED_UWP) || defined(XBASED_ANDROID)
     if (g_dash_win) {
         pads_resync();  /* the controllers the dashboard had: their events taken there */
     }
@@ -3790,7 +3838,7 @@ int main(int argc, char *argv[])
             switch (ev.type) {
             case SDL_EVENT_QUIT:
                 quit = true;
-#ifdef XBASED_UWP
+#if defined(XBASED_UWP) || defined(XBASED_ANDROID)
                 g_uwp_closed = true;    /* the console closed the app */
 #endif
                 break;

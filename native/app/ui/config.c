@@ -320,6 +320,10 @@ void cfg_remove_value(Config *c, const char *key, const char *val)
 
 const char *cfg_exe_dir(void)
 {
+#ifdef XBASED_ANDROID
+    const char *res = getenv("XBASED_RES_DIR");     /* the APK's assets, unpacked */
+    return res ? res : "./";
+#endif
     const char *b = SDL_GetBasePath();
     return b ? b : "./";
 }
@@ -400,7 +404,11 @@ const char *cfg_data_dir(void)
     const char *exe = cfg_exe_dir();
     char probe[1100];
     snprintf(probe, sizeof(probe), "%sportable.txt", exe);
-#if defined(XBASED_UWP)
+#if defined(XBASED_ANDROID)
+    (void)probe;
+    const char *data = getenv("XBASED_DATA_DIR");
+    snprintf(dir, sizeof(dir), "%s", data ? data : "./");
+#elif defined(XBASED_UWP)
     /* the Xbox: the app's own folder on the console (LocalState), the
      * USB drive left to the games */
     (void)probe;
@@ -555,6 +563,10 @@ bool cfg_run(const char *const *args)
 #endif
 }
 
+#ifdef XBASED_ANDROID
+#include "native/app/android_app.h"
+#endif
+
 #ifdef XBASED_UWP
 bool cfg_make_dir(const char *dir)
 {
@@ -585,5 +597,12 @@ bool cfg_make_dir(const char *dir)
 bool cfg_fetch(const char *url, const char *to, int max_s, const char *accept)
 {
     return uwp_http_get(url, to, max_s, accept);
+}
+#endif
+
+#ifdef XBASED_ANDROID
+bool cfg_fetch(const char *url, const char *to, int max_s, const char *accept)
+{
+    return nc_android_fetch(url, to, max_s, accept);
 }
 #endif

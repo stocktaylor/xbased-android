@@ -11,7 +11,7 @@
 /* The dashboard in win until the user leaves. exe: this executable (the
  * games' process). */
 int dash_run(SDL_Window *win, const char *exe);
-#ifdef XBASED_UWP
+#if defined(XBASED_UWP) || defined(XBASED_ANDROID)
 /* After dash_run: the game chosen to run in this process (its disc, and the
  * option it starts with or NULL), false if none (the app closes) */
 bool dash_uwp_go(const char **path, const char **extra);

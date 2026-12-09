@@ -564,6 +564,30 @@ static void mount_space(const char *path, const char *fs, char *sub, size_t cap)
     }
 }
 
+#ifdef XBASED_ANDROID
+/* The storage volumes Android names (XbasedActivity: internal storage, an SD
+ * card, a USB drive), a line each: path, name, removable (tabs between).
+ * The mounts hold the system's own images, not the user's. */
+static void drives(void)
+{
+    const char *v = getenv("XBASED_VOLUMES");
+    while (v && *v) {
+        const char *end = strchr(v, '\n');
+        char line[1024], sub[160];
+        snprintf(line, sizeof(line), "%.*s", (int)(end ? end - v : (long)strlen(v)), v);
+        v = end ? end + 1 : NULL;
+        char *name = strchr(line, '\t');
+        char *removable = name ? strchr(name + 1, '\t') : NULL;
+        if (!removable) {
+            continue;
+        }
+        *name++ = 0;
+        *removable++ = 0;
+        mount_space(line, NULL, sub, sizeof(sub));
+        place_add(line, name, sub, *removable == '1' ? PK_REMOVABLE : PK_DISK, 2);
+    }
+}
+#else
 static void drives(void)
 {
     char sub[160];
@@ -628,6 +652,7 @@ static void drives(void)
     }
 }
 #endif
+#endif
 
 static void places_load(void)
 {
@@ -637,7 +662,7 @@ static void places_load(void)
     for (int i = 0; i < nd; i++) {
         place_add(v[i], NULL, v[i], PK_LIBRARY, 0);
     }
-#ifdef XBASED_UWP
+#if defined(XBASED_UWP) || defined(XBASED_ANDROID)
     /* the Xbox: its drives alone (the USB drive's games), no user's folders
      * nor a system picker there */
     drives();

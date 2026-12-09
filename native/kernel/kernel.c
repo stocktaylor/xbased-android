@@ -2001,6 +2001,11 @@ static bool sysop(void *opaque, NcFrame *f, enum NcSysOp op, unsigned size)
     if (k->hle_after_sysop) {
         k->hle_after_sysop(k);
     }
+#if defined(__aarch64__)
+    if (k->cpu) {
+        nc_cpu_x87_single_check(k->cpu);
+    }
+#endif
     /* Disc reads done meanwhile complete, and asserted lines are delivered,
      * on the way back to the guest. Not while the thread has just begun a
      * wait: a read completing now would wake it through its saved context

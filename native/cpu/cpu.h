@@ -203,6 +203,16 @@ void nc_cpu_prof_start(unsigned secs);
  * translation buffer's size, to reach its flush with a small program. */
 void nc_cpu_set_code_limit(NcCpu *cpu, size_t bytes);
 
+#if defined(__aarch64__)
+/* FEX (cpu.cpp). At the end of a system op: the first time the running
+ * thread selects x87 single precision, translations start rounding to it. */
+bool nc_cpu_x87_single_check(NcCpu *cpu);
+/* A SIGBUS in translated code: an unaligned atomic, done by FEX's handler. */
+bool nc_cpu_unaligned_fault(NcCpu *cpu, int code, void *ucontext);
+/* A fault in the call-ret shadow stack's guard pages. */
+bool nc_cpu_callret_fault(NcCpu *cpu, uintptr_t fault_addr, void *ucontext);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

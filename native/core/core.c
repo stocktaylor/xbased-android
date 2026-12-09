@@ -559,6 +559,14 @@ bool nc_core_fault(NcCore *c, int sig, siginfo_t *info, void *ucontext)
         return false;
     }
     const uintptr_t pc = nc_cpu_context_pc(ucontext);
+#if defined(__aarch64__)
+    if (sig == SIGBUS && nc_cpu_unaligned_fault(c->cpu, info->si_code, ucontext)) {
+        return true;
+    }
+    if (nc_cpu_callret_fault(c->cpu, (uintptr_t)info->si_addr, ucontext)) {
+        return true;
+    }
+#endif
     if (sig == SIGFPE) {
         /* A guest DIV/IDIV's divide error (fault_win.c): to the title's
          * handlers, as the Xbox kernel hands it (a divisor of zero, or a

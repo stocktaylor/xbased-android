@@ -148,6 +148,9 @@ static int check_thread(void *arg)
 
 void upd_check_start(const char *current)
 {
+#ifdef XBASED_ANDROID
+    return;     /* xbased's releases are the desktop's */
+#endif
     /* again (About's button, #336) once the last check is done; never
      * over an install */
     const int st = SDL_GetAtomicInt(&U.state);

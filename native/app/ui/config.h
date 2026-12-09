@@ -80,7 +80,7 @@ const char *cfg_exe_dir(void);
 /* Runs a helper program (curl, tar) to its end, with no window of its own
  * (a console's, on Windows); true when it exits with 0. */
 bool cfg_run(const char *const *args);
-#ifdef XBASED_UWP
+#if defined(XBASED_UWP) || defined(XBASED_ANDROID)
 /* url's body into the file to (true for an HTTP 2xx answer within max_s
  * seconds, redirects followed): the system's HTTP (an app on the Xbox
  * starts no programs, curl among them). accept: an Accept header, or NULL. */
